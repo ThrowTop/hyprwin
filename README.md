@@ -57,9 +57,10 @@ cmake --build --preset release --target hyprwin_package
 ```
 
 The archive is written to `build/packages/hyprwin-<version>-windows-x64.zip`.
-To publish a release, commit the version bump and push the matching `v<version>`
-tag. The release workflow validates the tag, builds the Release preset, and
-uploads that archive.
+To publish a release, push the `v<version>` tag matching `version.txt`. The
+release workflow validates the tag, builds the Release preset, and uploads that
+archive. Afterwards, bump the patch version in `version.txt` so local builds are
+always one patch ahead of the latest release.
 
 Outputs are written to `build/output/`:
 
