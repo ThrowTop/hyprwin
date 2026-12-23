@@ -428,6 +428,7 @@ function HW.Timer:call() end
 ---@field rotating? boolean
 ---@field rotation_speed? number
 ---@field corner_radius? number
+---@field corner_style? "rounded"|"continuous"
 ---@field outer_alpha? number
 ---@field glow_falloff? number
 ---@field move_preview? "overlay"|"live"|"thumbnail"

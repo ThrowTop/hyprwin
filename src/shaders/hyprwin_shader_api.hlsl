@@ -5,6 +5,9 @@
 
 #define HYPRWIN_MAX_COLORS 16
 
+#define HYPRWIN_CORNER_ROUNDED 0
+#define HYPRWIN_CORNER_CONTINUOUS 1
+
 struct HyprWinRuntime {
     float2 canvasSize;
     float2 rectCenter;
@@ -26,6 +29,7 @@ struct HyprWinSettings {
     float outerAlpha;
     float glowFalloff;
     uint colorCount;
+    uint cornerStyle;
 
     float4 colors[HYPRWIN_MAX_COLORS];
 };

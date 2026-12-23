@@ -43,6 +43,11 @@ enum class OverlayPreview {
     Thumbnail,
 };
 
+enum class CornerStyle : std::uint32_t {
+    Rounded = 0,
+    Continuous = 1,
+};
+
 enum class GrabFilterAction {
     Include,
     Exclude,
@@ -125,6 +130,7 @@ struct Settings {
     float rotation_speed = 120.0f;
 
     float corner_radius = 8.0f;
+    CornerStyle corner_style = CornerStyle::Rounded;
     float outer_alpha = 0.5f;
     float glow_falloff = 0.15f;
 

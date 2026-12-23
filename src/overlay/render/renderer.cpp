@@ -392,6 +392,7 @@ outline::ShaderParams OverlayRenderer::BuildShaderParams(SessionType sessionType
     params.settings.outerAlpha = m_settings.outer_alpha;
     params.settings.glowFalloff = m_settings.glow_falloff;
     params.settings.colorCount = m_settings.shader_palette.count;
+    params.settings.cornerStyle = std::to_underlying(m_settings.corner_style);
 
     const std::uint32_t colorCount = std::min<std::uint32_t>(m_settings.shader_palette.count, kMaxShaderColors);
     for (std::uint32_t i = 0; i < colorCount; ++i) {

@@ -42,7 +42,7 @@ struct alignas(16) ShaderSettingsParams {
     float outerAlpha;
     float glowFalloff;
     std::uint32_t colorCount;
-    std::uint32_t reserved;
+    std::uint32_t cornerStyle;
 
     float colors[kMaxShaderColors][4];
 };

@@ -307,6 +307,22 @@ namespace {
       fields::auto_field("rotating", &hw::Settings::rotating),
       fields::auto_field("rotation_speed", &hw::Settings::rotation_speed),
       fields::auto_field("corner_radius", &hw::Settings::corner_radius),
+      fields::custom_field(
+        "corner_style",
+        &hw::Settings::corner_style,
+        [](lua_State* s, hw::CornerStyle v) {
+            lua_pushstring(s, v == hw::CornerStyle::Continuous ? "continuous" : "rounded");
+        },
+        [](lua_State* s, int idx) -> std::optional<hw::CornerStyle> {
+            if (!lua_isstring(s, idx))
+                return std::nullopt;
+            const std::string str = util::toString(s, idx);
+            if (str == "rounded")
+                return hw::CornerStyle::Rounded;
+            if (str == "continuous")
+                return hw::CornerStyle::Continuous;
+            return std::nullopt;
+        }),
       fields::auto_field("outer_alpha", &hw::Settings::outer_alpha),
       fields::auto_field("glow_falloff", &hw::Settings::glow_falloff),
       fields::custom_field("colors", &hw::Settings::shader_palette, PushPalette, ReadPalette),
