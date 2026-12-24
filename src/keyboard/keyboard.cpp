@@ -48,9 +48,19 @@ Keyboard::Keyboard(UINT super_vk, LuaServices lua_services, SuperCallbacks super
         SET_THREAD_NAME("KB-H");
         HookThreadMain(stop_token);
     });
+
+    // Delivered through the constructing thread's message loop, not the keyboard hook thread.
+    m_desktopSwitchHook = SetWinEventHook(EVENT_SYSTEM_DESKTOPSWITCH, EVENT_SYSTEM_DESKTOPSWITCH, nullptr, DesktopSwitchProc, 0, 0, WINEVENT_OUTOFCONTEXT);
+    if (m_desktopSwitchHook == nullptr) {
+        LOG_ERROR("failed to install desktop switch event hook");
+    }
 }
 
 Keyboard::~Keyboard() {
+    if (m_desktopSwitchHook != nullptr) {
+        UnhookWinEvent(m_desktopSwitchHook);
+    }
+
     Keyboard* expected = this;
     m_instance.compare_exchange_strong(expected, nullptr, std::memory_order_acq_rel);
 
@@ -99,6 +109,13 @@ bool Keyboard::PushKeyFromHook(std::uint32_t encoded) noexcept {
     m_queueOverflowed.store(true, std::memory_order_release);
     m_dispatchCv.notify_one();
     return false;
+}
+
+void CALLBACK Keyboard::DesktopSwitchProc(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) noexcept {
+    if (Keyboard* self = m_instance.load(std::memory_order_acquire)) {
+        self->m_dispatch.desktop_switched.store(true, std::memory_order_release);
+        self->m_dispatchCv.notify_one();
+    }
 }
 
 LRESULT CALLBACK Keyboard::HookProc(int code, WPARAM wparam, LPARAM lparam) noexcept {
@@ -189,7 +206,8 @@ void Keyboard::DispatchThreadMain(std::stop_token stop_token) {
     while (!stop_token.stop_requested()) {
         const auto predicate = [&] {
             return stop_token.stop_requested() || !m_keyQueue.empty() || m_queueOverflowed.load(std::memory_order_acquire) ||
-                   m_dispatch.reload_requested.load(std::memory_order_acquire) || m_dispatch.exit_requested.load(std::memory_order_acquire);
+                   m_dispatch.reload_requested.load(std::memory_order_acquire) || m_dispatch.exit_requested.load(std::memory_order_acquire) ||
+                   m_dispatch.desktop_switched.load(std::memory_order_acquire);
         };
 
         {
@@ -224,6 +242,11 @@ void Keyboard::DispatchThreadMain(std::stop_token stop_token) {
         while (m_keyQueue.pop(encoded)) {
             ProcessKey(encoded, lua_runtime);
         }
+
+        // After the queue, so a SUPER down queued before the switch cannot be applied after the reset.
+        if (m_dispatch.desktop_switched.exchange(false, std::memory_order_acq_rel)) {
+            ProcessDesktopSwitch(lua_runtime);
+        }
     }
 }
 
@@ -253,12 +276,31 @@ void Keyboard::ProcessKey(std::uint32_t encoded, lua::Runtime& lua_runtime) {
 
     m_dispatch.keys.Clear(vk);
     if (vk == super_vk) {
+        EndSuper(lua_runtime);
+    }
+}
+
+// Keys released on the lock screen or a UAC prompt never reach the hook, which
+// would leave SUPER held and every later key swallowed.
+void Keyboard::ProcessDesktopSwitch(lua::Runtime& lua_runtime) {
+    if (m_hook.super_down.exchange(false, std::memory_order_acq_rel)) {
+        LOG_DEBUG("desktop switched while SUPER was held; releasing it");
+        NotifySuperReleased();
+    }
+
+    if (m_dispatch.keys.IsSet(m_superVk.load(std::memory_order_acquire))) {
+        EndSuper(lua_runtime);
+    } else {
         m_dispatch.keys.ClearAll();
-        lua_runtime.DispatchSuper(false);
-        if (m_dispatch.reload_deferred) {
-            m_dispatch.reload_deferred = false;
-            ProcessReloadRequest(lua_runtime);
-        }
+    }
+}
+
+void Keyboard::EndSuper(lua::Runtime& lua_runtime) {
+    m_dispatch.keys.ClearAll();
+    lua_runtime.DispatchSuper(false);
+    if (m_dispatch.reload_deferred) {
+        m_dispatch.reload_deferred = false;
+        ProcessReloadRequest(lua_runtime);
     }
 }
 

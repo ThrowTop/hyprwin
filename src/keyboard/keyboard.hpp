@@ -35,6 +35,7 @@ class Keyboard {
 
   private:
     static LRESULT CALLBACK HookProc(int code, WPARAM wparam, LPARAM lparam) noexcept;
+    static void CALLBACK DesktopSwitchProc(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) noexcept;
 
     struct HookState {
         HHOOK hook = nullptr;
@@ -46,6 +47,7 @@ class Keyboard {
         KeyState keys;
         std::atomic_bool reload_requested{false};
         std::atomic_bool exit_requested{false};
+        std::atomic_bool desktop_switched{false};
         bool reload_deferred = false;
         std::atomic_bool exit_handled{false};
     };
@@ -53,6 +55,8 @@ class Keyboard {
     void HookThreadMain(std::stop_token stop_token);
     void DispatchThreadMain(std::stop_token stop_token);
     void ProcessKey(std::uint32_t encoded, lua::Runtime& lua_runtime);
+    void ProcessDesktopSwitch(lua::Runtime& lua_runtime);
+    void EndSuper(lua::Runtime& lua_runtime);
     void SeedModifierStates() noexcept;
     void ProcessReloadRequest(lua::Runtime& lua_runtime);
     void ProcessExitRequest(lua::Runtime& lua_runtime);
@@ -73,6 +77,7 @@ class Keyboard {
 
     HookState m_hook{};
     DispatchState m_dispatch{};
+    HWINEVENTHOOK m_desktopSwitchHook = nullptr;
 
     std::jthread m_hookThread;
     std::jthread m_dispatchThread;
