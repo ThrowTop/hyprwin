@@ -90,6 +90,24 @@ bool Runtime::DispatchBind(const KeyEvent& event) {
     return ok;
 }
 
+bool Runtime::DispatchHotkey(int id) {
+    if (!m_state || m_safeMode.active) {
+        return false;
+    }
+
+    const int ref = m_hotkeys.Find(id);
+    if (ref == LUA_NOREF) {
+        return false;
+    }
+
+    if (m_pending.debug.enabled(hw::DebugFlag::trace_binds)) {
+        logging::write(logging::Level::Trace, "lua hotkey dispatch: {}", FormatHotkey(HotkeyRegistry::FromId(id)));
+    }
+
+    lua_rawgeti(m_state, LUA_REGISTRYINDEX, ref);
+    return GuardedCall(0, 0, 0, "hotkey callback");
+}
+
 bool Runtime::DispatchSuper(bool pressed) {
     if (!m_state || m_safeMode.active || m_superRef == LUA_NOREF) {
         return false;
@@ -163,6 +181,7 @@ bool Runtime::CreateState() {
 
     auto context = std::make_unique<Context>();
     context->binds = &m_binds;
+    context->hotkeys = &m_hotkeys;
     context->pending_settings = &m_pending;
     context->loading_config = &m_loadingConfig;
     context->lifecycle_action = &m_lifecycleAction;
@@ -200,6 +219,7 @@ void Runtime::CloseState() noexcept {
     }
 
     m_binds.Clear(m_state);
+    m_hotkeys.Clear(m_state);
     if (m_superRef != LUA_NOREF) {
         luaL_unref(m_state, LUA_REGISTRYINDEX, m_superRef);
         m_superRef = LUA_NOREF;

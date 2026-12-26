@@ -96,35 +96,65 @@ namespace {
         return false;
     }
 
+    bool ParseTokens(std::string_view text, ParsedKey& parsed, std::string& error) {
+        error.clear();
+        while (true) {
+            const std::size_t plus = text.find('+');
+            const std::string token = ::util::UpperTrim(text.substr(0, plus));
+            if (token.empty()) {
+                error = "empty key token";
+                return false;
+            }
+            if (!ApplyToken(parsed, token, error))
+                return false;
+            if (plus == std::string_view::npos)
+                break;
+            text.remove_prefix(plus + 1);
+        }
+
+        if (parsed.vk == 0) {
+            error = "binding must include a non-modifier key";
+            return false;
+        }
+        return true;
+    }
+
 } // namespace
 
 bool ParseKeyBinding(std::string_view text, std::vector<KeyEvent>& out, std::string& error) {
     out.clear();
-    error.clear();
 
     ParsedKey parsed;
-    while (true) {
-        const std::size_t plus = text.find('+');
-        const std::string token = ::util::UpperTrim(text.substr(0, plus));
-        if (token.empty()) {
-            error = "empty key token";
-            return false;
-        }
-        if (!ApplyToken(parsed, token, error))
-            return false;
-        if (plus == std::string_view::npos)
-            break;
-        text.remove_prefix(plus + 1);
-    }
-
-    if (parsed.vk == 0) {
-        error = "binding must include a non-modifier key";
+    if (!ParseTokens(text, parsed, error)) {
         return false;
     }
 
     ExpandGeneric(parsed, 0, 0, out);
     std::ranges::sort(out, [](const KeyEvent& l, const KeyEvent& r) { return l.vk < r.vk || (l.vk == r.vk && l.modifiers < r.modifiers); });
     out.erase(std::ranges::unique(out).begin(), out.end());
+    return true;
+}
+
+bool ParseHotkey(std::string_view text, Hotkey& out, std::string& error) {
+    ParsedKey parsed;
+    if (!ParseTokens(text, parsed, error)) {
+        return false;
+    }
+    if (parsed.concrete != 0) {
+        error = "Windows hotkeys cannot tell left and right modifiers apart, use SHIFT, CTRL, or ALT";
+        return false;
+    }
+
+    out = {.vk = parsed.vk};
+    if (parsed.generic & GenericShift) {
+        out.modifiers |= MOD_SHIFT;
+    }
+    if (parsed.generic & GenericCtrl) {
+        out.modifiers |= MOD_CONTROL;
+    }
+    if (parsed.generic & GenericAlt) {
+        out.modifiers |= MOD_ALT;
+    }
     return true;
 }
 
@@ -219,6 +249,20 @@ std::string FormatKeyEvent(const KeyEvent& event) {
         }
     }
     return s;
+}
+
+std::string FormatHotkey(const Hotkey& hotkey) {
+    std::string s;
+    if (hotkey.modifiers & MOD_SHIFT) {
+        s += "SHIFT+";
+    }
+    if (hotkey.modifiers & MOD_CONTROL) {
+        s += "CTRL+";
+    }
+    if (hotkey.modifiers & MOD_ALT) {
+        s += "ALT+";
+    }
+    return s + FormatKeyEvent({.vk = hotkey.vk});
 }
 
 } // namespace lua

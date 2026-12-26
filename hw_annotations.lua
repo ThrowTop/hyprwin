@@ -700,6 +700,12 @@ function hw.debug.shader_compiler_status() end
 ---@param fn fun()
 function hw.bind(key, fn) end
 
+---@param key string
+---@param fn fun()
+---@return boolean ok
+---@return string? error
+function hw.register_hotkey(key, fn) end
+
 ---@param fn fun(pressed: boolean)
 function hw.on_super(fn) end
 

@@ -4,8 +4,10 @@
 #include "log/log.hpp"
 #include "lua/binds/key_event.hpp"
 #include "perf/perf.hpp"
+#include "win/app.hpp"
 
-#include <filesystem>
+#include <algorithm>
+#include <chrono>
 #include <utility>
 
 namespace hw {
@@ -29,11 +31,7 @@ Keyboard::Keyboard(UINT super_vk, LuaServices lua_services, SuperCallbacks super
         m_luaServices.request_config_reload = [this] { return RequestReloadConfig(); };
     }
     m_luaServices.request_app_exit = [this] { return RequestExit(); };
-    try {
-        m_configPath = std::filesystem::absolute(m_configPath).lexically_normal().wstring();
-    } catch (const std::filesystem::filesystem_error& error) {
-        LOG_WARN("failed to normalize config path: {}", error.what());
-    }
+    m_configPath = (win::GetModuleDirectory() / L"hyprwin.lua").wstring();
     m_luaServices.config_path = m_configPath;
 
     m_instance.store(this, std::memory_order_release);
@@ -72,7 +70,7 @@ Keyboard::~Keyboard() {
         PostThreadMessageW(tid, WM_NULL, 0, 0);
     }
 
-    m_dispatchCv.notify_all();
+    WakeDispatch();
 }
 
 void Keyboard::SetSuperKey(UINT super_vk) noexcept {
@@ -87,7 +85,7 @@ bool Keyboard::RequestReloadConfig() noexcept {
         return false;
     }
     const bool queued = !m_dispatch.reload_requested.exchange(true, std::memory_order_acq_rel);
-    m_dispatchCv.notify_one();
+    WakeDispatch();
     return queued;
 }
 
@@ -96,25 +94,25 @@ bool Keyboard::RequestExit() noexcept {
         return false;
     }
     const bool queued = !m_dispatch.exit_requested.exchange(true, std::memory_order_acq_rel);
-    m_dispatchCv.notify_one();
+    WakeDispatch();
     return queued;
 }
 
 bool Keyboard::PushKeyFromHook(std::uint32_t encoded) noexcept {
     if (m_keyQueue.push(encoded)) {
-        m_dispatchCv.notify_one();
+        WakeDispatch();
         return true;
     }
 
     m_queueOverflowed.store(true, std::memory_order_release);
-    m_dispatchCv.notify_one();
+    WakeDispatch();
     return false;
 }
 
 void CALLBACK Keyboard::DesktopSwitchProc(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD) noexcept {
     if (Keyboard* self = m_instance.load(std::memory_order_acquire)) {
         self->m_dispatch.desktop_switched.store(true, std::memory_order_release);
-        self->m_dispatchCv.notify_one();
+        self->WakeDispatch();
     }
 }
 
@@ -204,21 +202,7 @@ void Keyboard::DispatchThreadMain(std::stop_token stop_token) {
     lua_runtime.LoadConfig(m_configPath);
 
     while (!stop_token.stop_requested()) {
-        const auto predicate = [&] {
-            return stop_token.stop_requested() || !m_keyQueue.empty() || m_queueOverflowed.load(std::memory_order_acquire) ||
-                   m_dispatch.reload_requested.load(std::memory_order_acquire) || m_dispatch.exit_requested.load(std::memory_order_acquire) ||
-                   m_dispatch.desktop_switched.load(std::memory_order_acquire);
-        };
-
-        {
-            std::unique_lock lock(m_dispatchCvMutex);
-            if (const auto next = lua_runtime.NextTimerDeadline()) {
-                m_dispatchCv.wait_until(lock, *next, predicate);
-            } else {
-                m_dispatchCv.wait(lock, predicate);
-            }
-        }
-
+        WaitForDispatch(lua_runtime);
         lua_runtime.FireExpiredTimers();
 
         if (m_dispatch.exit_requested.exchange(false, std::memory_order_acq_rel)) {
@@ -248,6 +232,32 @@ void Keyboard::DispatchThreadMain(std::stop_token stop_token) {
             ProcessDesktopSwitch(lua_runtime);
         }
     }
+}
+
+// RegisterHotKey delivers WM_HOTKEY to the thread that registered it, so KB-D has
+// to wait for messages as well as its own event.
+void Keyboard::WaitForDispatch(lua::Runtime& lua_runtime) {
+    DWORD timeout = INFINITE;
+    if (const auto next = lua_runtime.NextTimerDeadline()) {
+        const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(*next - lua::TimerEntry::Clock::now()).count();
+        timeout = static_cast<DWORD>(std::max<long long>(remaining, 0));
+    }
+
+    const HANDLE event = m_dispatchEvent.Get();
+    MsgWaitForMultipleObjectsEx(1, &event, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+
+    MSG message{};
+    while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+        if (message.message == WM_HOTKEY) {
+            lua_runtime.DispatchHotkey(static_cast<int>(message.wParam));
+        } else {
+            DispatchMessageW(&message);
+        }
+    }
+}
+
+void Keyboard::WakeDispatch() noexcept {
+    SetEvent(m_dispatchEvent.Get());
 }
 
 void Keyboard::ProcessKey(std::uint32_t encoded, lua::Runtime& lua_runtime) {

@@ -8,6 +8,7 @@
 
 #include "config/settings.hpp"
 #include "lua/binds/bind_registry.hpp"
+#include "lua/binds/hotkey_registry.hpp"
 #include "lua/runtime.hpp"
 #include "lua/timeout.hpp"
 
@@ -15,6 +16,7 @@ namespace lua {
 
 struct Context {
     BindRegistry* binds = nullptr;
+    HotkeyRegistry* hotkeys = nullptr;
     hw::Settings* pending_settings = nullptr;
     bool* loading_config = nullptr;
     bool* lifecycle_action = nullptr;

@@ -1,13 +1,12 @@
 #pragma once
 
 #include <atomic>
-#include <condition_variable>
 #include <cstdint>
 #include <functional>
-#include <mutex>
 #include <thread>
 
 #include <windows.h>
+#include <wrl/wrappers/corewrappers.h>
 
 #include "keyboard/key_state.hpp"
 #include "lua/runtime.hpp"
@@ -54,6 +53,8 @@ class Keyboard {
 
     void HookThreadMain(std::stop_token stop_token);
     void DispatchThreadMain(std::stop_token stop_token);
+    void WaitForDispatch(lua::Runtime& lua_runtime);
+    void WakeDispatch() noexcept;
     void ProcessKey(std::uint32_t encoded, lua::Runtime& lua_runtime);
     void ProcessDesktopSwitch(lua::Runtime& lua_runtime);
     void EndSuper(lua::Runtime& lua_runtime);
@@ -71,7 +72,7 @@ class Keyboard {
     std::atomic_bool m_queueOverflowed{false};
     LuaServices m_luaServices{};
     std::function<bool()> m_finalizeAppExit;
-    std::wstring m_configPath = L"hyprwin.lua";
+    std::wstring m_configPath;
 
     SuperCallbacks m_superCallbacks;
 
@@ -79,11 +80,11 @@ class Keyboard {
     DispatchState m_dispatch{};
     HWINEVENTHOOK m_desktopSwitchHook = nullptr;
 
+    // Outlives the threads. Auto-reset, so a wake that arrives while KB-D is busy is kept.
+    Microsoft::WRL::Wrappers::Event m_dispatchEvent{CreateEventW(nullptr, FALSE, FALSE, nullptr)};
+
     std::jthread m_hookThread;
     std::jthread m_dispatchThread;
-
-    std::condition_variable m_dispatchCv;
-    std::mutex m_dispatchCvMutex;
 
     util::SpscQueue<std::uint32_t, 64> m_keyQueue;
 };

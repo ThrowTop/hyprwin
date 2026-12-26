@@ -13,6 +13,7 @@
 
 #include "config/settings.hpp"
 #include "lua/binds/bind_registry.hpp"
+#include "lua/binds/hotkey_registry.hpp"
 #include "lua/binds/key_event.hpp"
 #include "lua/safe_mode.hpp"
 #include "lua/timeout.hpp"
@@ -62,6 +63,7 @@ class Runtime {
     bool ReloadConfig(std::wstring_view path);
     void PrepareExit() noexcept;
     bool DispatchBind(const KeyEvent& event);
+    bool DispatchHotkey(int id);
     bool DispatchSuper(bool pressed);
 
     std::optional<TimerEntry::Clock::time_point> NextTimerDeadline() noexcept;
@@ -82,6 +84,7 @@ class Runtime {
     lua_State* m_state = nullptr;
     std::unique_ptr<Context> m_context;
     BindRegistry m_binds;
+    HotkeyRegistry m_hotkeys;
     int m_superRef = LUA_NOREF;
     int m_reloadRef = LUA_NOREF;
     int m_exitRef = LUA_NOREF;

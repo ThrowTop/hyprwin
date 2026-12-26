@@ -230,6 +230,32 @@ namespace {
         return 0;
     }
 
+    int hwRegisterHotkey(lua_State* state) {
+        Context* context = lua::context(state);
+        if (!context || !context->hotkeys) {
+            util::raise(state, "lua api context missing");
+        }
+
+        luaL_checktype(state, 1, LUA_TSTRING);
+        luaL_checktype(state, 2, LUA_TFUNCTION);
+
+        const std::string key = util::toString(state, 1);
+        Hotkey hotkey;
+        std::string error;
+        if (!ParseHotkey(key, hotkey, error)) {
+            return luaL_error(state, "invalid hotkey '%s': %s", key.c_str(), error.c_str());
+        }
+
+        if (!context->hotkeys->Add(state, hotkey, 2, error)) {
+            LOG_WARN("hw.register_hotkey '{}' failed: {}", key, error);
+            lua_pushboolean(state, 0);
+            util::pushString(state, error);
+            return 2;
+        }
+        lua_pushboolean(state, 1);
+        return 1;
+    }
+
     std::vector<std::string> BindNames(Context* context) {
         std::vector<std::string> names;
         if (!context || !context->binds) {
@@ -519,6 +545,7 @@ void registerApi(lua_State* state) {
     EnsureTimerMetatable(state);
     util::setFn(state, "bind", hwBind);
     util::setFn(state, "binds", hwBinds);
+    util::setFn(state, "register_hotkey", hwRegisterHotkey);
     util::setFn(state, "timer", hwTimer);
     util::setFn(state, "on_super", hwOnSuper);
     util::setFn(state, "on_reload", hwOnReload);
