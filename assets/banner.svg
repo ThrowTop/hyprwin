@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="822" height="212" viewBox="0 0 822 212" role="img" aria-label="HyprWin">
+  <!-- The icon, src/res/hw.svg, and the name drawn with the same line and glow -->
+  <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="822" height="212">
+    <feGaussianBlur stdDeviation="4.3" result="blur"/>
+    <feMerge>
+      <feMergeNode in="blur"/>
+      <feMergeNode in="blur"/>
+      <feMergeNode in="blur"/>
+      <feMergeNode in="blur"/>
+      <feMergeNode in="blur"/>
+    </feMerge>
+  </filter>
+  <g fill="none" stroke="#00ffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+    <rect x="32" y="26" width="160" height="160" rx="23"/>
+    <path transform="translate(250 0)" d="M0 48V148M64 48V148M0 98H64"/>
+    <path transform="translate(341 0)" d="M0 78L29 146M58 78L29 146L22 163Q16 178 0 177"/>
+    <path transform="translate(425 0)" d="M0 78V180M0 113A31 35 0 1 0 62 113A31 35 0 1 0 0 113"/>
+    <path transform="translate(514 0)" d="M0 78V148M0 112Q0 78 32 78"/>
+    <path transform="translate(566 0)" d="M0 48L27 148L54 62L81 148L108 48"/>
+    <path transform="translate(700 0)" d="M0 78V148"/>
+    <circle cx="700" cy="51" r="3" fill="#00ffff"/>
+    <path transform="translate(728 0)" d="M0 78V148M0 108A27 30 0 0 1 54 108V148"/>
+  </g>
+</svg>

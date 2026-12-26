@@ -1,148 +1,145 @@
-# HyprWin
+<div align="center">
 
-**Modal Windows automation with zero idle CPU.**
+<h1><img src="assets/banner.svg" width="480" alt="HyprWin"></h1>
 
-HyprWin is a fast native Windows automation utility with a modal Windows-key
-workflow. It provides mouse-driven window moving and resizing, DirectX border
-previews, Lua keybinds, and an extensive Lua API for controlling Windows.
+**Hold the Windows key, grab a window anywhere, and move or resize it.**
 
-> Not related to hyprwin.cloud.
+And shortcuts for everything else, written in Lua.
 
-## Features
+[![Latest release](https://img.shields.io/github/v/release/ThrowTop/hyprwin?style=for-the-badge&label=latest&color=0891b2)](../../releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/ThrowTop/hyprwin/total?style=for-the-badge&color=30a14e)](../../releases)
+[![Windows 11](https://img.shields.io/badge/Windows-11%20x64-6e7681?style=for-the-badge)](#install)
+[![Released](https://img.shields.io/github/release-date/ThrowTop/hyprwin?style=for-the-badge&label=released&color=6e7681)](../../releases/latest)
 
-- Lua-configured modal keybinds and automation
-- `SUPER + left mouse` window dragging
-- `SUPER + right mouse` window resizing
-- DirectX 11 border previews
-- Built-in and custom HLSL border shaders
-- APIs for windows, monitors, input, audio, clipboard, notifications, and more
-- Tray-based configuration reload and shutdown
-- Automatic updates from GitHub releases, checked at startup
-- No polling or periodic work while idle
+<a href="../../releases/latest"><img src="https://img.shields.io/badge/Download_for_Windows-0891b2?style=for-the-badge&logo=windows&logoColor=white" height="44" alt="Download for Windows"></a>
 
-## Requirements
+[Documentation](https://throwtop.dev/hyprwin-docs/) · [Lua API](https://throwtop.dev/hyprwin-docs/lua/hw/) · [Examples](https://throwtop.dev/hyprwin-docs/guides/examples/)
 
-- Windows 11 x64
-- CMake 4.3 or newer
-- Ninja
-- Visual Studio 2022 or newer with the Desktop development with C++ workload
+<br>
 
-Run builds from an x64 Visual Studio developer environment.
+<img src="screenshots/demo.gif" width="900" alt="A glowing blue and magenta border is dragged from a window and the window follows on release, then another window is resized the same way">
 
-## Build
+</div>
 
-Clone the repository and its LuaJIT submodule:
+## Effortless window movement
 
-```powershell
-git clone --recurse-submodules https://github.com/ThrowTop/hyprwin.git
-cd hyprwin
+| Hold the Windows key and | |
+|---|---|
+| Drag with the left button | move the window under the pointer |
+| Drag with the right button | resize it from the nearest corner |
+
+## Three previews
+
+Choose what you see while dragging, separately for moving and resizing:
+
+<div align="center">
+<img src="screenshots/previews.gif" width="900" alt="The same resize three times. overlay: only the border moves until release. live: the window itself is resized. thumbnail: a frozen picture of the window is stretched.">
+</div>
+
+```lua
+hw.settings.move_preview = "live"
+hw.settings.resize_preview = "overlay" -- the default for both
 ```
 
-Configure and build:
+## The keyboard
 
-```powershell
-cmake --workflow --preset debug
+Everything is in one file, `hyprwin.lua`, beside the program. The Windows key is already part of every `hw.bind`:
+
+```lua
+-- Windows key + Q closes the window under the pointer
+hw.bind("Q", function()
+    local window = hw.window.at_cursor()
+    if window then window:close() end
+end)
+
+hw.bind("RETURN", function() hw.launch("wt.exe") end)
+hw.bind("M", function() hw.audio.mute("toggle") end)
+
+-- The left half of the screen
+hw.bind("LEFT", function()
+    local window = hw.window.focused()
+    local area = window and hw.mon.work_area(window)
+    if area then
+        window:set_visual_rect(rect.xywh(area.x, area.y, math.floor(area.w / 2), area.h))
+    end
+end)
+
+-- A shortcut without the Windows key
+hw.register_hotkey("SHIFT+PRINTSCREEN", function() hw.launch("SnippingTool.exe") end)
 ```
 
-Other configurations:
+Lua also reaches monitors, audio devices and the volume of each app, the clipboard, simulated input, files, the
+registry, notifications and timers. `hw_annotations.lua` in the download gives your editor completion for all of it.
 
-```powershell
-cmake --workflow --preset release
-cmake --workflow --preset perf
+Windows' own shortcuts give way while HyprWin has the key. The default configuration passes on Win+V, Win+R and Win+D;
+add others the same way:
+
+```lua
+hw.bind("V", function() hw.input.send("SUPER+V") end)
 ```
 
-Build a versioned release archive:
-
-```powershell
-cmake --build --preset release --target hyprwin_package
-```
-
-The archive is written to `build/packages/hyprwin-<version>-windows-x64.zip`.
-To publish a release, push the `v<version>` tag matching `version.txt`. The
-release workflow validates the tag, builds the Release preset, and uploads that
-archive. Afterwards, bump the patch version in `version.txt` so local builds are
-always one patch ahead of the latest release.
-
-Outputs are written to `build/output/`:
-
-| Configuration | Executable |
-| --- | --- |
-| Debug | `hyprwin-debug.exe` |
-| Release | `hyprwin.exe` |
-| Perf | `hyprwin-perf.exe` |
-
-## Configuration
-
-HyprWin loads `hyprwin.lua` beside the executable. If it is missing, the
-default configuration is generated on first launch.
+## The border
 
 ```lua
 hw.settings = {
-    border = 3,
-    rotating = true,
-    rotation_speed = 120,
+    border         = 3,
+    colors         = { color.hex("00a2ff"), color.hex("ff00f7") }, -- up to 16
+    rotating       = true,
+    rotation_speed = 120, -- degrees per second
+    corner_radius  = 8,
+    corner_style   = "rounded", -- or "continuous", as on macOS
 }
-
-hw.bind("Q", function()
-    local window = hw.window.at_cursor()
-    if window then
-        window:close()
-    end
-end)
 ```
 
-### Updates
+Or draw it yourself with an [HLSL shader](https://throwtop.dev/hyprwin-docs/shaders/custom/). All settings are in the
+[documentation](https://throwtop.dev/hyprwin-docs/lua/settings/).
 
-HyprWin checks for a new release when it starts, installs it, and uses it from the
-next start. **Check for Updates** in the tray menu checks at any time. To turn off
-the check at startup:
+## Nothing to do, nothing used
+
+HyprWin is native C++ and draws with DirectX 11. It does not poll: its threads sleep until Windows wakes them, and the
+mouse is only watched while you hold the Windows key.
+
+## Install
+
+1. Download the ZIP from the [latest release](../../releases/latest) and extract it to a folder where it can stay.
+2. Start `hyprwin.exe`. It asks for administrator rights.
+3. It waits in the tray. **Open Config Folder** in its menu leads to `hyprwin.lua`, and **Reload Config** applies your changes.
+
+If the configuration has an error, HyprWin says what is wrong and runs with its defaults until you fix it and reload.
+
+It looks for a new release when it starts, installs it, and uses it from the next start. **Check for Updates** in the menu does
+that at any time. To turn off the check at startup:
 
 ```lua
 hw.settings.auto_update = false
 ```
 
-Debug and Perf builds never update.
+Windows 11, x64. Something not working? See [Troubleshooting](https://throwtop.dev/hyprwin-docs/getting-started/troubleshooting/).
 
-### Debug logging
+## Goes well with snag
 
-`hw.settings.debug` is a strict list of debug categories. All categories are
-off by default; add only the diagnostics you need:
+[snag](https://github.com/ThrowTop/snag) freezes the screen to zoom, draw, take a screenshot, copy text or pick a
+colour. HyprWin starts it with a shortcut, so it does not run until you need it.
 
-```lua
-hw.settings = {
-    debug = {
-        "interaction",
-        "window_placement",
-        "snapshot",
-    },
-}
+## Build it
+
+Needs CMake 4.3, Ninja and Visual Studio 2022 or newer with the Desktop development with C++ workload. Run it from an
+x64 Visual Studio developer prompt.
+
+```powershell
+git clone --recurse-submodules https://github.com/ThrowTop/hyprwin.git
+cd hyprwin
+cmake --workflow --preset release                          # build/output/hyprwin.exe
+cmake --workflow --preset debug                            # build/output/hyprwin-debug.exe
+cmake --workflow --preset perf                             # build/output/hyprwin-perf.exe
+cmake --build --preset release --target hyprwin_package    # the release ZIP, in build/packages
 ```
 
-Available categories:
+Debug and perf builds never update themselves.
 
-| Category | Enables |
-| --- | --- |
-| `trace_binds` | Lua bind dispatch traces |
-| `bench_binds` | Lua bind timing logs |
-| `trace_grabs` | Detailed window-grab selection diagnostics |
-| `trace_super` | Super-key callback traces |
-| `trace_timeout` | Near-timeout Lua callback warnings |
-| `overlay` | Overlay renderer recovery diagnostics |
-| `window_placement` | Placement worker and window-park/commit diagnostics |
-| `interaction` | Drag and resize interaction lifecycle diagnostics |
-| `snapshot` | Thumbnail snapshot capture diagnostics |
-
-Keyed debug tables and nested debug-property assignment are intentionally not
-supported. Use the string list above.
-
-The full Lua API, shader API, examples, and troubleshooting guides are on the
-[HyprWin documentation website](https://throwtop.dev/hyprwin-docs/).
-
-## Previous version
-
-The [original HyprWin implementation](https://github.com/ThrowTop/hyprwin-v1)
-is preserved separately.
+To publish a release, push the tag `v<version>` that matches `version.txt`; the release workflow builds and uploads the ZIP.
+Then raise the patch version in `version.txt`, so that local builds stay ahead of the latest release.
 
 ## License
 
-HyprWin is available under the [MIT License](LICENSE).
+[MIT](LICENSE). The [first HyprWin](https://github.com/ThrowTop/hyprwin-v1) is kept separately. Not related to hyprwin.cloud.
