@@ -323,6 +323,7 @@ namespace {
                 return hw::CornerStyle::Continuous;
             return std::nullopt;
         }),
+      fields::auto_field("auto_update", &hw::Settings::auto_update),
       fields::auto_field("outer_alpha", &hw::Settings::outer_alpha),
       fields::auto_field("glow_falloff", &hw::Settings::glow_falloff),
       fields::custom_field("colors", &hw::Settings::shader_palette, PushPalette, ReadPalette),

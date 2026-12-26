@@ -75,7 +75,7 @@ void DisableProcessThrottling() noexcept {
     SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state));
 }
 
-std::filesystem::path GetModuleDirectory() {
+std::filesystem::path GetModulePath() {
     std::wstring path(MAX_PATH, L'\0');
     while (true) {
         const DWORD len = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
@@ -88,7 +88,11 @@ std::filesystem::path GetModuleDirectory() {
         }
         path.resize(path.size() * 2);
     }
-    return std::filesystem::path(path).parent_path();
+    return std::filesystem::path(path);
+}
+
+std::filesystem::path GetModuleDirectory() {
+    return GetModulePath().parent_path();
 }
 
 bool EnsureRunAsAdminAndExitIfNot() noexcept {

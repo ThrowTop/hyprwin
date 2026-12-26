@@ -6,6 +6,7 @@
 #include "perf/perf.hpp"
 #include "res/resource_ids.h"
 #include "tray/tray.hpp"
+#include "update/update.hpp"
 #include "util/debug.hpp"
 #include "util/strings.hpp"
 #include "version.hpp"
@@ -17,10 +18,16 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <windows.h>
 
 namespace {
 constexpr int kExitAlreadyRunning = 2;
+#if defined(HYPRWIN_RELEASE) && !HYPRWIN_ENABLE_PERF
+constexpr bool kUpdatesEnabled = true;
+#else
+constexpr bool kUpdatesEnabled = false;
+#endif
 constexpr wchar_t kAppId[] = L"hyprwin.throwtop.dev";
 #ifdef NDEBUG
 constexpr char kBuildType[] = "release";
@@ -32,11 +39,38 @@ struct AppState {
     hw::AtomicSettingsPtr settings;
     std::atomic<POINT> latest_mouse_pos{};
 };
+
+bool g_restart = false;
+
+std::wstring UpdateMessage(update::Result result) {
+    switch (result) {
+        case update::Result::UpToDate:
+            return L"HyprWin is up to date.";
+        case update::Result::Installed:
+            return L"An update was installed. Select Restart to Update in the tray menu to use it.";
+        case update::Result::Unreachable:
+            return L"GitHub could not be reached.";
+        case update::Result::DownloadFailed:
+            return L"The update could not be downloaded.";
+        case update::Result::ExtractFailed:
+            return L"The update could not be extracted.";
+        case update::Result::InstallFailed:
+            return L"The update could not be installed.";
+    }
+    return {};
+}
 } // namespace
 
 int hyprwin_main();
 
 int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
+    if (__argc == 4 && std::string_view(__argv[1]) == "--update") {
+        const auto reply_window = reinterpret_cast<HWND>(static_cast<std::uintptr_t>(std::strtoull(__argv[2], nullptr, 10)));
+        const update::Result result = update::Install();
+        PostMessageW(reply_window, WM_TRAY_UPDATE, static_cast<WPARAM>(result), std::string_view(__argv[3]) == "1");
+        return EXIT_SUCCESS;
+    }
+
     logging::init({
       .console = false,
       .file_path = logging::make_run_log_file_path(),
@@ -49,6 +83,9 @@ int WINAPI WinMain(_In_ HINSTANCE, _In_opt_ HINSTANCE, _In_ LPSTR, _In_ int) {
     }
 #endif
     logging::shutdown();
+    if (g_restart) {
+        update::StartNewProcess();
+    }
     return r;
 }
 
@@ -74,6 +111,10 @@ int hyprwin_main() {
         MessageBoxW(nullptr, L"Another HyprWin instance is already running.", L"HyprWin", MB_OK | MB_ICONWARNING);
 
         return kExitAlreadyRunning;
+    }
+
+    if constexpr (kUpdatesEnabled) {
+        update::RemoveOldFiles();
     }
 
     win::SetProcessIdentity(kAppId);
@@ -115,6 +156,12 @@ int hyprwin_main() {
               }
               return sys_tray->requestNotification(std::move(notification.title), std::move(notification.body), flags);
           },
+        .check_for_updates =
+          [&] {
+              if (kUpdatesEnabled && !update::StartHelper(sys_tray->window(), false)) {
+                  LOG_ERROR("failed to start the update helper");
+              }
+          },
       },
       hw::Keyboard::SuperCallbacks{
         .pressed = [&mouse] { mouse.InstallHook(); },
@@ -147,6 +194,40 @@ int hyprwin_main() {
           }
       }))
       ->setGlyphIcon(tray::Icon::FromStock(SIID_INFO));
+
+    bool update_installed = false;
+    if constexpr (kUpdatesEnabled) {
+        auto update_button = sys_tray->addEntry(tray::Button(L"Check for Updates", [&] {
+            if (update_installed) {
+                g_restart = true;
+                keyboard.RequestExit();
+            } else if (!update::StartHelper(sys_tray->window(), true)) {
+                LOG_ERROR("failed to start the update helper");
+            }
+        }));
+        update_button->setGlyphIcon(tray::Icon::FromStock(SIID_WORLD));
+
+        sys_tray->onUpdateResult([&, update_button](WPARAM wparam, LPARAM manual) {
+            if (update_installed) {
+                return;
+            }
+            const auto result = static_cast<update::Result>(wparam);
+            const std::wstring message = UpdateMessage(result);
+            const bool failed = result != update::Result::UpToDate && result != update::Result::Installed;
+            if (failed) {
+                LOG_WARN("update: {}", ::util::WideToUtf8(message));
+            } else {
+                LOG_INFO("update: {}", ::util::WideToUtf8(message));
+            }
+            if (result == update::Result::Installed) {
+                update_installed = true;
+                update_button->setText(L"Restart to Update");
+            }
+            if (manual || update_installed) {
+                sys_tray->showNotification(L"HyprWin", message, failed ? NIIF_WARNING : NIIF_INFO);
+            }
+        });
+    }
 
     sys_tray->addEntry(tray::Separator());
 

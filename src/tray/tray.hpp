@@ -24,6 +24,7 @@
 static constexpr UINT WM_TRAY = WM_APP + 1;
 static constexpr UINT WM_TRAY_EXIT = WM_APP + 100;
 static constexpr UINT WM_TRAY_NOTIFY = WM_APP + 101;
+static constexpr UINT WM_TRAY_UPDATE = WM_APP + 102;
 
 #ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
@@ -87,10 +88,15 @@ class Tray : public BaseTray {
     std::function<bool()> leftClickCb;
     std::function<bool()> doubleClickCb;
     std::function<bool()> rightClickCb;
+    std::function<void(WPARAM, LPARAM)> updateCb;
 
     bool isExiting = false;
 
   public:
+    HWND window() const {
+        return hwnd;
+    }
+
     bool requestExit() {
         if (hwnd && IsWindow(hwnd)) {
             return PostMessageW(hwnd, WM_TRAY_EXIT, 0, 0) != FALSE;
@@ -201,6 +207,10 @@ class Tray : public BaseTray {
     }
     void onRightClick(std::function<bool()> cb) {
         rightClickCb = std::move(cb);
+    }
+
+    void onUpdateResult(std::function<void(WPARAM, LPARAM)> cb) {
+        updateCb = std::move(cb);
     }
 
     void setIcon(Icon ic) {
@@ -364,6 +374,12 @@ class Tray : public BaseTray {
                     auto& tray = it->second.get();
                     tray.showNotification(payload->title, payload->body, payload->flags);
                 }
+                return 0;
+            }
+            case WM_TRAY_UPDATE: {
+                auto& tray = it->second.get();
+                if (tray.updateCb)
+                    tray.updateCb(wParam, lParam);
                 return 0;
             }
             case WM_NCDESTROY: {

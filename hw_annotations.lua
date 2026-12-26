@@ -436,6 +436,7 @@ function HW.Timer:call() end
 ---@field live_preview_rate? integer
 ---@field resize_corner? "closest"|"topleft"|"topright"|"bottomleft"|"bottomright"
 ---@field grab_filters? hw_grab_filter[]
+---@field auto_update? boolean
 ---@field debug? hw_debug_flag[]
 
 ---@class hw_debug_shader_compiler_status

@@ -17,6 +17,7 @@ previews, Lua keybinds, and an extensive Lua API for controlling Windows.
 - Built-in and custom HLSL border shaders
 - APIs for windows, monitors, input, audio, clipboard, notifications, and more
 - Tray-based configuration reload and shutdown
+- Automatic updates from GitHub releases, checked at startup
 - No polling or periodic work while idle
 
 ## Requirements
@@ -89,6 +90,18 @@ hw.bind("Q", function()
     end
 end)
 ```
+
+### Updates
+
+HyprWin checks for a new release when it starts, installs it, and uses it from the
+next start. **Check for Updates** in the tray menu checks at any time. To turn off
+the check at startup:
+
+```lua
+hw.settings.auto_update = false
+```
+
+Debug and Perf builds never update.
 
 ### Debug logging
 

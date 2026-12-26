@@ -30,6 +30,7 @@ class SingleInstance {
 bool SetProcessIdentity(const wchar_t* appId) noexcept;
 bool SetPerMonitorDpiAwareness() noexcept;
 void DisableProcessThrottling() noexcept;
+[[nodiscard]] std::filesystem::path GetModulePath();
 [[nodiscard]] std::filesystem::path GetModuleDirectory();
 bool EnsureRunAsAdminAndExitIfNot() noexcept;
 

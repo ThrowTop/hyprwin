@@ -199,7 +199,10 @@ void Keyboard::HookThreadMain(std::stop_token stop_token) {
 
 void Keyboard::DispatchThreadMain(std::stop_token stop_token) {
     lua::Runtime lua_runtime(m_luaServices);
-    lua_runtime.LoadConfig(m_configPath);
+    // A config that fails to load cannot say whether it wants updates.
+    if (lua_runtime.LoadConfig(m_configPath) && hw::LoadSettingsSnapshot(m_luaServices.settings)->auto_update && m_luaServices.check_for_updates) {
+        m_luaServices.check_for_updates();
+    }
 
     while (!stop_token.stop_requested()) {
         WaitForDispatch(lua_runtime);

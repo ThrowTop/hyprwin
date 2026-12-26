@@ -43,6 +43,16 @@ file(COPY_FILE
   ONLY_IF_DIFFERENT
 )
 
+# HyprWin and LuaJIT link the Visual C++ runtime dynamically, and Windows does not include it.
+file(TO_CMAKE_PATH "$ENV{VCToolsRedistDir}" redist_dir)
+file(GLOB crt_dir "${redist_dir}/x64/Microsoft.VC*.CRT")
+foreach(name IN ITEMS msvcp140 msvcp140_atomic_wait vcruntime140 vcruntime140_1)
+  if(NOT EXISTS "${crt_dir}/${name}.dll")
+    message(FATAL_ERROR "${name}.dll was not found. Package from an x64 Visual Studio developer environment.")
+  endif()
+  file(COPY_FILE "${crt_dir}/${name}.dll" "${package_dir}/${name}.dll" ONLY_IF_DIFFERENT)
+endforeach()
+
 file(REMOVE "${archive}")
 file(ARCHIVE_CREATE
   OUTPUT "${archive}"

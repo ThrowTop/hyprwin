@@ -109,6 +109,8 @@ target_link_libraries(hyprwin PRIVATE
     comctl32
     uxtheme
     windowsapp
+    winhttp
+    delayimp
 )
 
 target_compile_definitions(hyprwin PRIVATE
@@ -120,6 +122,8 @@ target_compile_definitions(hyprwin PRIVATE
     HYPRWIN_ENABLE_PERF=$<BOOL:${HYPRWIN_ENABLE_PERF}>
     $<$<CONFIG:Release>:HYPRWIN_RELEASE=1>
 )
+
+target_link_options(hyprwin PRIVATE /DELAYLOAD:winhttp.dll)
 
 hyprwin_apply_compiler_options(hyprwin)
 hyprwin_add_luajit(hyprwin)

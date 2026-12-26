@@ -139,6 +139,7 @@ struct Settings {
     std::uint32_t live_preview_rate = 60;
     ResizeCorner resize_corner = ResizeCorner::Closest;
     std::vector<GrabFilterRule> grab_filters;
+    bool auto_update = true;
     DebugSettings debug{};
 
     bool operator==(const Settings&) const = default;

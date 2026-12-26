@@ -50,6 +50,7 @@ class Runtime {
         std::function<bool()> request_config_reload;
         std::function<bool()> request_app_exit;
         std::function<bool(Notification)> request_notification;
+        std::function<void()> check_for_updates;
         std::wstring config_path;
     };
 
