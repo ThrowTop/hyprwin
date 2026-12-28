@@ -1,4 +1,4 @@
-foreach(variable VERSION EXE RUNTIME_DIR SOURCE_DIR OUTPUT_DIR)
+foreach(variable VERSION EXE PDB RUNTIME_DIR SOURCE_DIR OUTPUT_DIR)
   if(NOT DEFINED ${variable} OR "${${variable}}" STREQUAL "")
     message(FATAL_ERROR "${variable} is required")
   endif()
@@ -6,6 +6,7 @@ endforeach()
 
 set(required_files
   "${EXE}"
+  "${PDB}"
   "${RUNTIME_DIR}/lua51.dll"
   "${RUNTIME_DIR}/d3dcompiler_47.dll"
   "${RUNTIME_DIR}/shaders/hyprwin_shader_api.hlsl"
@@ -65,3 +66,26 @@ file(ARCHIVE_CREATE
 )
 
 message(STATUS "Created ${archive}")
+
+# Debuggers look for the name the program was linked with.
+file(COPY_FILE "${PDB}" "${OUTPUT_DIR}/hyprwin.pdb")
+
+find_program(ISCC ISCC
+  PATHS "$ENV{LOCALAPPDATA}/Programs/Inno Setup 7" "$ENV{ProgramFiles}/Inno Setup 7"
+  NO_DEFAULT_PATH
+  REQUIRED
+)
+file(TO_NATIVE_PATH "${package_dir}" setup_source)
+file(TO_NATIVE_PATH "${OUTPUT_DIR}" setup_output)
+file(TO_NATIVE_PATH "${SOURCE_DIR}/src/res/hw.ico" setup_icon)
+file(TO_NATIVE_PATH "${SOURCE_DIR}/installer/hyprwin.iss" setup_script)
+execute_process(
+  COMMAND "${ISCC}" /Qp
+    "/DAppVersion=${VERSION}"
+    "/DSourceDir=${setup_source}"
+    "/DOutputDir=${setup_output}"
+    "/DIconFile=${setup_icon}"
+    "${setup_script}"
+  COMMAND_ERROR_IS_FATAL ANY
+)
+message(STATUS "Created ${OUTPUT_DIR}/HyprWin-Setup.exe")

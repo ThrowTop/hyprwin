@@ -12,6 +12,8 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.ref_name }}
       CMAKE_VERSION: 4.3.3
+      INNO_VERSION: 7.1.1
+      INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
 
     steps:
       - uses: actions/checkout@v6
@@ -53,6 +55,20 @@ jobs:
           Expand-Archive $archive -DestinationPath $root
           "$root/cmake-$env:CMAKE_VERSION-windows-x86_64/bin" | Out-File $env:GITHUB_PATH -Append
 
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $tag = "is-" + ($env:INNO_VERSION -replace '\.', '_')
+          $setup = "$env:RUNNER_TEMP/innosetup.exe"
+          Invoke-WebRequest "https://github.com/jrsoftware/issrc/releases/download/$tag/innosetup-$env:INNO_VERSION-x64.exe" -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne $env:INNO_SHA256) {
+            throw "Inno Setup checksum mismatch"
+          }
+          $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/SP-' -Wait -PassThru
+          if ($process.ExitCode) {
+            throw "Installing Inno Setup failed"
+          }
+
       - name: Build and package
         shell: pwsh
         run: |
@@ -84,11 +100,14 @@ jobs:
         run: |
           $version = (Get-Content version.txt -Raw).Trim()
           $tag = "v$version"
-          $asset = "build/packages/hyprwin-$version-windows-x64.zip"
+          $zip = "hyprwin-$version-windows-x64.zip"
+          $assets = "HyprWin-Setup.exe", $zip, "hyprwin.pdb" | ForEach-Object { "build/packages/$_" }
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$tag"
+          $notes = "**Download:** [HyprWin-Setup.exe]($url/HyprWin-Setup.exe) (installer) | [portable ZIP]($url/$zip)"
 
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $asset --clobber
+            gh release upload $tag $assets --clobber
           } else {
-            gh release create $tag $asset --verify-tag --generate-notes --title $tag
+            gh release create $tag $assets --verify-tag --notes $notes --generate-notes --title $tag
           }

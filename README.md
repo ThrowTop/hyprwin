@@ -11,7 +11,7 @@ And shortcuts for everything else, written in Lua.
 [![Windows 11](https://img.shields.io/badge/Windows-11%20x64-6e7681?style=for-the-badge)](#install)
 [![Released](https://img.shields.io/github/release-date/ThrowTop/hyprwin?style=for-the-badge&label=released&color=6e7681)](../../releases/latest)
 
-<a href="../../releases/latest"><img src="https://img.shields.io/badge/Download_for_Windows-0891b2?style=for-the-badge&logo=windows&logoColor=white" height="44" alt="Download for Windows"></a>
+<a href="../../releases/latest/download/HyprWin-Setup.exe"><img src="https://img.shields.io/badge/Download_for_Windows-0891b2?style=for-the-badge&logo=windows&logoColor=white" height="44" alt="Download for Windows"></a>
 
 [Documentation](https://throwtop.dev/hyprwin-docs/) · [Lua API](https://throwtop.dev/hyprwin-docs/lua/hw/) · [Examples](https://throwtop.dev/hyprwin-docs/guides/examples/)
 
@@ -43,7 +43,7 @@ hw.settings.resize_preview = "overlay" -- the default for both
 
 ## The keyboard
 
-Everything is in one file, `hyprwin.lua`, beside the program. The Windows key is already part of every `hw.bind`:
+Everything is in one file, `hyprwin.lua`. The Windows key is already part of every `hw.bind`:
 
 ```lua
 -- Windows key + Q closes the window under the pointer
@@ -101,9 +101,16 @@ mouse is only watched while you hold the Windows key.
 
 ## Install
 
-1. Download the ZIP from the [latest release](../../releases/latest) and extract it to a folder where it can stay.
-2. Start `hyprwin.exe`. It asks for administrator rights.
+1. Run [HyprWin-Setup.exe](../../releases/latest/download/HyprWin-Setup.exe). It asks for administrator rights once.
+2. HyprWin starts when you sign in, with administrator rights and without asking for them. Turn this off with **Start with Windows** in its tray menu.
 3. It waits in the tray. **Open Config Folder** in its menu leads to `hyprwin.lua`, and **Reload Config** applies your changes.
+
+Your configuration is in `%APPDATA%\HyprWin`. **Change Config Folder...** in the menu moves it
+anywhere else. Any program you run can edit it, and HyprWin runs it as administrator, so only use Lua you trust.
+
+**Portable:** the [latest release](../../releases/latest) also has a ZIP. Extract it to a folder where it can stay and start
+`hyprwin.exe`; the configuration stays beside it. It asks for administrator rights at every start, until you turn on
+**Start with Windows**.
 
 If the configuration has an error, HyprWin says what is wrong and runs with its defaults until you fix it and reload.
 
@@ -123,8 +130,8 @@ colour. HyprWin starts it with a shortcut, so it does not run until you need it.
 
 ## Build it
 
-Needs CMake 4.3, Ninja and Visual Studio 2022 or newer with the Desktop development with C++ workload. Run it from an
-x64 Visual Studio developer prompt.
+Needs CMake 4.3, Ninja and Visual Studio 2022 or newer with the Desktop development with C++ workload. The package also
+needs Inno Setup 7. Run it from an x64 Visual Studio developer prompt.
 
 ```powershell
 git clone --recurse-submodules https://github.com/ThrowTop/hyprwin.git
@@ -132,14 +139,14 @@ cd hyprwin
 cmake --workflow --preset release                          # build/output/hyprwin.exe
 cmake --workflow --preset debug                            # build/output/hyprwin-debug.exe
 cmake --workflow --preset perf                             # build/output/hyprwin-perf.exe
-cmake --build --preset release --target hyprwin_package    # the release ZIP, in build/packages
+cmake --build --preset release --target hyprwin_package    # installer, ZIP and PDB, in build/packages
 ```
 
 Debug and perf builds never update themselves.
 
-To publish a release, push the tag `v<version>` that matches `version.txt`; the release workflow builds and uploads the ZIP.
+To publish a release, push the tag `v<version>` that matches `version.txt`; the release workflow builds and uploads all three.
 Then raise the patch version in `version.txt`, so that local builds stay ahead of the latest release.
 
 ## License
 
-[MIT](LICENSE). The [first HyprWin](https://github.com/ThrowTop/hyprwin-v1) is kept separately. Not related to hyprwin.cloud.
+[MIT](LICENSE). The [first HyprWin](https://github.com/ThrowTop/hyprwin-v1) is kept separately.

@@ -6,6 +6,9 @@
 #include <cstring>
 #include <thread>
 
+#include <shobjidl.h>
+#include <wrl/client.h>
+
 namespace win {
 
 bool SetClipboardText(std::wstring_view text, HWND owner) noexcept {
@@ -53,6 +56,33 @@ void ShowMessageBoxAsync(std::wstring text, std::wstring title, UINT flags) noex
     } catch (...) {
         active.store(false, std::memory_order_release);
     }
+}
+
+std::filesystem::path PickFolder(const wchar_t* title, const std::filesystem::path& current) {
+    using Microsoft::WRL::ComPtr;
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    std::filesystem::path folder;
+    {
+        ComPtr<IFileOpenDialog> dialog;
+        ComPtr<IShellItem> item;
+        if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+            // Lua depends on the working directory.
+            dialog->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
+            dialog->SetTitle(title);
+            if (SUCCEEDED(SHCreateItemFromParsingName(current.c_str(), nullptr, IID_PPV_ARGS(&item)))) {
+                dialog->SetFolder(item.Get());
+            }
+            PWSTR path = nullptr;
+            if (SUCCEEDED(dialog->Show(nullptr)) && SUCCEEDED(dialog->GetResult(item.ReleaseAndGetAddressOf())) && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+                folder = path;
+                CoTaskMemFree(path);
+            }
+        }
+    }
+    if (SUCCEEDED(com)) {
+        CoUninitialize();
+    }
+    return folder;
 }
 
 } // namespace win

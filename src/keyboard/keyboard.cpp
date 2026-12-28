@@ -17,6 +17,11 @@ namespace {
     bool IsInjected(const KBDLLHOOKSTRUCT& event) noexcept {
         return (event.flags & (LLKHF_INJECTED | LLKHF_LOWER_IL_INJECTED)) != 0;
     }
+
+    // Read for every load, because the user can change the folder while HyprWin runs.
+    std::wstring ConfigPath() {
+        return (win::GetConfigDirectory() / L"hyprwin.lua").wstring();
+    }
 } // namespace
 
 Keyboard::Keyboard(UINT super_vk, LuaServices lua_services, SuperCallbacks super_callbacks)
@@ -31,8 +36,6 @@ Keyboard::Keyboard(UINT super_vk, LuaServices lua_services, SuperCallbacks super
         m_luaServices.request_config_reload = [this] { return RequestReloadConfig(); };
     }
     m_luaServices.request_app_exit = [this] { return RequestExit(); };
-    m_configPath = (win::GetModuleDirectory() / L"hyprwin.lua").wstring();
-    m_luaServices.config_path = m_configPath;
 
     m_instance.store(this, std::memory_order_release);
 
@@ -200,7 +203,7 @@ void Keyboard::HookThreadMain(std::stop_token stop_token) {
 void Keyboard::DispatchThreadMain(std::stop_token stop_token) {
     lua::Runtime lua_runtime(m_luaServices);
     // A config that fails to load cannot say whether it wants updates.
-    if (lua_runtime.LoadConfig(m_configPath) && hw::LoadSettingsSnapshot(m_luaServices.settings)->auto_update && m_luaServices.check_for_updates) {
+    if (lua_runtime.LoadConfig(ConfigPath()) && hw::LoadSettingsSnapshot(m_luaServices.settings)->auto_update && m_luaServices.check_for_updates) {
         m_luaServices.check_for_updates();
     }
 
@@ -360,7 +363,7 @@ void Keyboard::ProcessReloadRequest(lua::Runtime& lua_runtime) {
         m_dispatch.reload_deferred = true;
         return;
     }
-    lua_runtime.ReloadConfig(m_configPath);
+    lua_runtime.ReloadConfig(ConfigPath());
 }
 
 void Keyboard::ProcessExitRequest(lua::Runtime& lua_runtime) {

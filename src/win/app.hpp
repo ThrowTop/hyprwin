@@ -32,7 +32,13 @@ bool SetPerMonitorDpiAwareness() noexcept;
 void DisableProcessThrottling() noexcept;
 [[nodiscard]] std::filesystem::path GetModulePath();
 [[nodiscard]] std::filesystem::path GetModuleDirectory();
-bool EnsureRunAsAdminAndExitIfNot() noexcept;
+[[nodiscard]] bool IsInstalled();
+// Logs, the shader cache and by default hyprwin.lua: beside a portable program, in %APPDATA%\HyprWin for an installed one.
+[[nodiscard]] std::filesystem::path GetDataDirectory();
+// The folder the user chose for hyprwin.lua, or the data directory.
+[[nodiscard]] std::filesystem::path GetConfigDirectory();
+[[nodiscard]] bool SetConfigDirectory(const std::filesystem::path& directory);
+bool EnsureRunAsAdminAndExitIfNot(bool from_task) noexcept;
 
 [[nodiscard]] DWORD GetProcessId(HWND hwnd) noexcept;
 [[nodiscard]] std::wstring GetProcessPathByPid(DWORD pid);

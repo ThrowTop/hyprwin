@@ -16,6 +16,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <utility>
 
 namespace lua {
@@ -125,6 +126,7 @@ bool Runtime::DispatchSuper(bool pressed) {
 
 bool Runtime::LoadConfigImpl(std::wstring_view path) {
     CloseState();
+    m_configPath = path;
     m_pending = hw::Settings{};
     m_loadingConfig = true;
     const auto load_start = std::chrono::steady_clock::now();
@@ -135,13 +137,28 @@ bool Runtime::LoadConfigImpl(std::wstring_view path) {
         return false;
     }
 
+    const std::filesystem::path config(path);
     const std::string file = ::util::WideToUtf8(path);
-    int loadResult = luaL_loadfile(m_state, file.c_str());
-    if (loadResult == LUA_ERRFILE) {
-        lua_pop(m_state, 1);
-        if (std::ofstream f{std::filesystem::path(path), std::ios::binary}; f) {
+    // dofile, loadfile, io.open and other relative paths in Lua start at the working directory.
+    if (!SetCurrentDirectoryW(config.parent_path().c_str())) {
+        m_loadingConfig = false;
+        EnterSafeMode("config folder not found: " + ::util::WideToUtf8(config.parent_path().native()));
+        return false;
+    }
+
+    int loadResult = LUA_OK;
+    std::error_code ec;
+    if (std::filesystem::exists(config, ec) || ec) {
+        loadResult = luaL_loadfile(m_state, file.c_str());
+    } else {
+        if (std::ofstream f{config, std::ios::binary}; f) {
             f.write(hw::kDefaultConfig, sizeof(hw::kDefaultConfig) - 1);
             LOG_INFO("lua: no config at {}, created default", file);
+            m_services.request_notification({
+              .title = L"HyprWin is running",
+              .body = L"Hold the Windows key and drag any window to move it. Drag with the right button to resize it.",
+              .level = "info",
+            });
         }
         loadResult = luaL_loadbuffer(m_state, hw::kDefaultConfig, sizeof(hw::kDefaultConfig) - 1, "default config");
     }
@@ -177,7 +194,7 @@ bool Runtime::CreateState() {
     }
 
     luaL_openlibs(m_state);
-    PrependConfigPackagePath(m_state, m_services.config_path);
+    PrependConfigPackagePath(m_state, m_configPath);
 
     auto context = std::make_unique<Context>();
     context->binds = &m_binds;
@@ -189,7 +206,7 @@ bool Runtime::CreateState() {
     context->super_ref = &m_superRef;
     context->reload_ref = &m_reloadRef;
     context->exit_ref = &m_exitRef;
-    context->config_path = ::util::WideToUtf8(m_services.config_path);
+    context->config_path = ::util::WideToUtf8(m_configPath);
     context->publish_settings = [this] { PublishSettings(); };
     context->notify_settings_changed = [this] { NotifySettingsChanged(); };
     context->request_config_reload = m_services.request_config_reload;

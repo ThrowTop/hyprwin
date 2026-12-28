@@ -23,12 +23,12 @@ namespace {
     constexpr std::size_t kMaxBytecodeSize = 16 * 1024 * 1024;
 
     std::optional<std::filesystem::path> AppLocalCacheDirectory() {
-        const std::filesystem::path moduleDirectory = win::GetModuleDirectory();
-        if (moduleDirectory.empty()) {
+        const std::filesystem::path dataDirectory = win::GetDataDirectory();
+        if (dataDirectory.empty()) {
             return std::nullopt;
         }
 
-        std::filesystem::path directory = moduleDirectory / L"shader-cache";
+        std::filesystem::path directory = dataDirectory / L"shader-cache";
         std::error_code ec;
         std::filesystem::create_directories(directory, ec);
         return ec ? std::nullopt : std::optional{directory};

@@ -15,6 +15,8 @@ function(hyprwin_apply_compiler_options target)
   target_link_options(${target} PRIVATE
     $<$<CONFIG:Debug>:/ILK:${PROJECT_BINARY_DIR}/symbols/$<TARGET_FILE_BASE_NAME:${target}>.ilk>
     $<$<CONFIG:Release>:/LTCG>
+    $<$<CONFIG:Release>:/DEBUG>
+    $<$<CONFIG:Release>:/PDBALTPATH:%_PDB%>
     $<$<CONFIG:Release>:/OPT:REF>
     $<$<CONFIG:Release>:/OPT:ICF>
     $<$<CONFIG:Release>:/INCREMENTAL:NO>

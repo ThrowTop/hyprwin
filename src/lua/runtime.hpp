@@ -51,7 +51,6 @@ class Runtime {
         std::function<bool()> request_app_exit;
         std::function<bool(Notification)> request_notification;
         std::function<void()> check_for_updates;
-        std::wstring config_path;
     };
 
     explicit Runtime(Services services);
@@ -82,6 +81,7 @@ class Runtime {
     void RunLifecycleCallback(int ref, std::string_view name) noexcept;
 
     Services m_services;
+    std::wstring m_configPath;
     lua_State* m_state = nullptr;
     std::unique_ptr<Context> m_context;
     BindRegistry m_binds;

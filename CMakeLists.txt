@@ -20,6 +20,7 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT ProgramDatabase)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
   message(FATAL_ERROR "hyprwin is x64-only.")
@@ -76,6 +77,7 @@ file(GLOB_RECURSE HYPRWIN_SOURCES CONFIGURE_DEPENDS "src/*.cpp" "src/*.hpp" "src
 add_executable(hyprwin
     ${HYPRWIN_SOURCES}
     "${CMAKE_CURRENT_BINARY_DIR}/hyprwin.rc"
+    src/res/hyprwin.manifest
 )
 
 set_target_properties(hyprwin PROPERTIES
@@ -111,6 +113,7 @@ target_link_libraries(hyprwin PRIVATE
     windowsapp
     winhttp
     delayimp
+    taskschd
 )
 
 target_compile_definitions(hyprwin PRIVATE
@@ -131,11 +134,19 @@ hyprwin_add_shaders(hyprwin)
 hyprwin_add_lua_stdlib(hyprwin)
 hyprwin_copy_d3dcompiler_runtime(hyprwin)
 
+# HyprWin copies it from beside the program to the config folder.
+add_custom_command(TARGET hyprwin POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+    "${CMAKE_CURRENT_SOURCE_DIR}/hw_annotations.lua" "${HYPRWIN_RUNTIME_DIR}/hw_annotations.lua"
+  VERBATIM
+)
+
 if(_cfg STREQUAL "release" AND NOT HYPRWIN_ENABLE_PERF)
   add_custom_target(hyprwin_package
     COMMAND "${CMAKE_COMMAND}"
       "-DVERSION=${PROJECT_VERSION}"
       "-DEXE=$<TARGET_FILE:hyprwin>"
+      "-DPDB=$<TARGET_PDB_FILE:hyprwin>"
       "-DRUNTIME_DIR=${HYPRWIN_RUNTIME_DIR}"
       "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
       "-DOUTPUT_DIR=${CMAKE_CURRENT_SOURCE_DIR}/build/packages"

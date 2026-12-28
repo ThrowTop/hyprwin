@@ -30,6 +30,8 @@ static constexpr UINT WM_TRAY_UPDATE = WM_APP + 102;
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
+static constexpr UINT_PTR kTrayIconTimer = 1;
+
 static UINT WM_TASKBARCREATED = RegisterWindowMessageW(L"TaskbarCreated");
 
 namespace tray {
@@ -150,13 +152,12 @@ class Tray : public BaseTray {
 
         StringCchCopyW(notifyData.szTip, ARRAYSIZE(notifyData.szTip), this->identifier.c_str());
 
-        if (!Shell_NotifyIconW(NIM_ADD, &notifyData))
-            throw std::runtime_error("Failed to register tray icon");
-
         notifyData.uVersion = NOTIFYICON_VERSION_4;
-        Shell_NotifyIconW(NIM_SETVERSION, &notifyData);
 
+        // Explorer is not elevated, so its broadcast does not reach an elevated window by default.
+        ChangeWindowMessageFilterEx(hwnd, WM_TASKBARCREATED, MSGFLT_ALLOW, nullptr);
         trayList.insert({hwnd, *this});
+        registerIcon();
     }
 
     Tray(std::wstring id, HICON hicon) : Tray(std::move(id), Icon(hicon)) {}
@@ -282,6 +283,16 @@ class Tray : public BaseTray {
     }
 
   private:
+    // At sign-in the taskbar may not exist yet or be too busy to answer.
+    void registerIcon() {
+        if (Shell_NotifyIconW(NIM_ADD, &notifyData) || Shell_NotifyIconW(NIM_MODIFY, &notifyData)) {
+            Shell_NotifyIconW(NIM_SETVERSION, &notifyData);
+            KillTimer(hwnd, kTrayIconTimer);
+        } else {
+            SetTimer(hwnd, kTrayIconTimer, 1000, nullptr);
+        }
+    }
+
     static void showContextMenu(Tray& tray, HWND hwnd) {
         POINT p;
         GetCursorPos(&p);
@@ -302,10 +313,7 @@ class Tray : public BaseTray {
 
         if (msg == WM_TASKBARCREATED) {
             auto& tray = it->second.get();
-            if (!Shell_NotifyIconW(NIM_ADD, &tray.notifyData)) {
-                LOG_CRITICAL("tray: failed to re-add tray icon after taskbar recreation error={}", GetLastError());
-            }
-            Shell_NotifyIconW(NIM_SETVERSION, &tray.notifyData);
+            tray.registerIcon();
             tray.DarkMode(tray.appMode);
             return 0;
         }
@@ -360,6 +368,12 @@ class Tray : public BaseTray {
                         toggle->onToggled();
                         tray.update();
                     }
+                }
+                return 0;
+            }
+            case WM_TIMER: {
+                if (wParam == kTrayIconTimer) {
+                    it->second.get().registerIcon();
                 }
                 return 0;
             }

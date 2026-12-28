@@ -1,10 +1,18 @@
 #include "win/app.hpp"
 
+#include <system_error>
+
 #include <shellapi.h>
+#include <shlobj.h>
 #include <shobjidl.h>
+
+#include "win/startup.hpp"
 
 namespace win {
 namespace {
+
+    // One value per copy of the program, named after its folder.
+    constexpr wchar_t kConfigFoldersKey[] = L"Software\\HyprWin\\ConfigFolders";
 
     bool IsRunningAsAdmin() noexcept {
         BOOL isAdmin = FALSE;
@@ -95,9 +103,52 @@ std::filesystem::path GetModuleDirectory() {
     return GetModulePath().parent_path();
 }
 
-bool EnsureRunAsAdminAndExitIfNot() noexcept {
+bool IsInstalled() {
+    std::error_code error;
+    return std::filesystem::exists(GetModuleDirectory() / L"unins000.exe", error);
+}
+
+std::filesystem::path GetDataDirectory() {
+    if (!IsInstalled()) {
+        return GetModuleDirectory();
+    }
+    PWSTR app_data = nullptr;
+    const HRESULT hr = SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &app_data);
+    std::filesystem::path directory = SUCCEEDED(hr) ? std::filesystem::path(app_data) / L"HyprWin" : GetModuleDirectory();
+    CoTaskMemFree(app_data);
+    return directory;
+}
+
+std::filesystem::path GetConfigDirectory() {
+    const std::wstring name = GetModuleDirectory().wstring();
+    DWORD size = 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, kConfigFoldersKey, name.c_str(), RRF_RT_REG_SZ, nullptr, nullptr, &size) == ERROR_SUCCESS) {
+        std::wstring value(size / sizeof(wchar_t), L'\0');
+        if (RegGetValueW(HKEY_CURRENT_USER, kConfigFoldersKey, name.c_str(), RRF_RT_REG_SZ, nullptr, value.data(), &size) == ERROR_SUCCESS) {
+            return std::filesystem::path(value.c_str());
+        }
+    }
+    return GetDataDirectory();
+}
+
+bool SetConfigDirectory(const std::filesystem::path& directory) {
+    const std::wstring name = GetModuleDirectory().wstring();
+    if (directory == GetDataDirectory()) {
+        const LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, kConfigFoldersKey, name.c_str());
+        return status == ERROR_SUCCESS || status == ERROR_FILE_NOT_FOUND;
+    }
+    const std::wstring& value = directory.native();
+    return RegSetKeyValueW(HKEY_CURRENT_USER, kConfigFoldersKey, name.c_str(), REG_SZ, value.c_str(), static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+
+bool EnsureRunAsAdminAndExitIfNot(bool from_task) noexcept {
     if (IsRunningAsAdmin()) {
         return true;
+    }
+
+    // The task starts without elevation when the user is no administrator: running it again would never end.
+    if (!from_task && RunStartupTask()) {
+        return false;
     }
 
     wchar_t path[MAX_PATH]{};

@@ -290,8 +290,8 @@ namespace {
 std::string make_run_log_file_path(std::string_view prefix, std::size_t keep_files) {
     namespace fs = std::filesystem;
 
-    const fs::path module_directory = win::GetModuleDirectory();
-    fs::path directory = (module_directory.empty() ? fs::current_path() : module_directory) / "logs";
+    const fs::path data_directory = win::GetDataDirectory();
+    fs::path directory = (data_directory.empty() ? fs::current_path() : data_directory) / "logs";
     std::error_code ec;
     fs::create_directories(directory, ec);
     ec.clear();

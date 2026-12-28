@@ -72,7 +72,6 @@ class Keyboard {
     std::atomic_bool m_queueOverflowed{false};
     LuaServices m_luaServices{};
     std::function<bool()> m_finalizeAppExit;
-    std::wstring m_configPath;
 
     SuperCallbacks m_superCallbacks;
 

@@ -28,6 +28,8 @@ namespace {
     constexpr wchar_t kMutexName[] = L"Local\\hyprwin-update";
     constexpr wchar_t kArchiveName[] = L"hyprwin.zip";
     constexpr DWORD kExtractTimeoutMs = 60'000;
+    // AppId in installer/hyprwin.iss, with Inno Setup's suffix.
+    constexpr wchar_t kUninstallKey[] = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{46938C77-FEAE-4616-A87E-3A9942F8975C}_is1";
 
     struct InternetTraits {
         using Type = HINTERNET;
@@ -263,7 +265,14 @@ namespace {
         if (!Extract(work)) {
             return Result::ExtractFailed;
         }
-        return InstallPackage(work / name, work / L"old") ? Result::Installed : Result::InstallFailed;
+        if (!InstallPackage(work / name, work / L"old")) {
+            return Result::InstallFailed;
+        }
+        if (win::IsInstalled()) {
+            RegSetKeyValueW(
+              HKEY_LOCAL_MACHINE, kUninstallKey, L"DisplayVersion", REG_SZ, version.c_str(), static_cast<DWORD>((version.size() + 1) * sizeof(wchar_t)));
+        }
+        return Result::Installed;
     }
 
     bool Spawn(std::wstring_view arguments) noexcept {
